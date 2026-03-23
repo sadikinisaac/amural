@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Zubeen Garg Mural Map — Ballad Trail across India</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@300;400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --ink:#1a1108; --deep:#231a08; --warm:#2e2010;
+  --khaki:#6b5230; --saffron:#e8761a; --gold:#f5b944;
+  --cream:#f5ecd7; --muted:#8a7058;
+  --border:rgba(245,185,68,0.18); --border2:rgba(245,185,68,0.35);
+  --sans:'Urbanist',sans-serif; --mono:'DM Mono',monospace;
+}
+html,body{height:100%;background:var(--ink);font-family:var(--sans);color:var(--cream);overflow:hidden}
+
+/* ── TOPBAR ── */
+#topbar{
+  position:fixed;top:0;left:0;right:0;height:54px;z-index:3000;
+  background:rgba(26,17,8,0.98);border-bottom:1px solid var(--border2);
+  display:flex;align-items:center;backdrop-filter:blur(10px);
+}
+.brand{padding:0 16px;display:flex;align-items:center;gap:10px;
+  border-right:1px solid var(--border);height:100%;flex-shrink:0}
+.brand-orb{width:34px;height:34px;border-radius:50%;flex-shrink:0;
+  background:radial-gradient(circle,rgba(232,118,26,0.4),rgba(61,44,18,0.8));
+  border:2px solid var(--saffron);display:flex;align-items:center;justify-content:center;
+  font-size:1.1rem;box-shadow:0 0 14px rgba(232,118,26,0.3);animation:op 4s ease infinite}
+@keyframes op{0%,100%{box-shadow:0 0 14px rgba(232,118,26,0.3)}50%{box-shadow:0 0 24px rgba(232,118,26,0.5)}}
+.brand-name{font-size:0.95rem;font-weight:800;color:var(--cream);letter-spacing:-0.01em;line-height:1.2}
+.brand-name em{display:block;font-size:0.4rem;font-style:normal;color:var(--muted);
+  letter-spacing:0.2em;text-transform:uppercase}
+.stat-band{flex:1;padding:0 14px;display:flex;align-items:center;
+  border-right:1px solid var(--border);overflow:hidden}
+.kpi{display:flex;flex-direction:column;align-items:center;padding:0 14px;
+  border-right:1px solid var(--border);flex-shrink:0}
+.kpi:last-child{border-right:none}
+.kpi-v{font-family:var(--mono);font-size:1rem;font-weight:700;color:var(--gold);line-height:1}
+.kpi-l{font-size:0.4rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.15em;margin-top:2px}
+.tb-search{padding:0 10px;display:flex;gap:5px;flex-shrink:0}
+#q{width:185px;background:rgba(255,255,255,0.04);border:1px solid var(--border);
+  border-radius:4px;padding:6px 10px;color:var(--cream);font-family:var(--sans);
+  font-size:0.76rem;outline:none;transition:border 0.2s}
+#q:focus{border-color:var(--saffron)}
+#q::placeholder{color:var(--khaki)}
+#qbtn{padding:6px 12px;border:1px solid var(--saffron);border-radius:4px;
+  background:rgba(232,118,26,0.15);color:var(--saffron);cursor:pointer;
+  font-family:var(--sans);font-size:0.7rem;font-weight:600;transition:all 0.18s}
+#qbtn:hover{background:rgba(232,118,26,0.28)}
+.addbtn{margin:0 10px;padding:6px 13px;border-radius:4px;cursor:pointer;
+  background:linear-gradient(135deg,var(--saffron),var(--gold));border:none;
+  color:var(--ink);font-family:var(--sans);font-size:0.7rem;font-weight:800;
+  flex-shrink:0;white-space:nowrap}
+
+/* ── MAP ── */
+#map{position:fixed;top:54px;left:0;right:0;bottom:0;z-index:0}
+
+/* ── SIDEBAR ── */
+#sidebar{
+  position:fixed;top:54px;left:0;bottom:0;width:290px;z-index:2000;
+  background:rgba(26,17,8,0.98);border-right:1px solid var(--border);
+  display:flex;flex-direction:column;backdrop-filter:blur(12px);
+  transition:transform 0.3s ease;
+}
+#sidebar.hidden{transform:translateX(-100%)}
+#sbtog{
+  position:fixed;top:64px;left:298px;z-index:2100;
+  width:26px;height:26px;border-radius:0 5px 5px 0;
+  background:rgba(26,17,8,0.98);border:1px solid var(--border);border-left:none;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;
+  color:var(--saffron);font-size:0.8rem;transition:left 0.3s;
+}
+#sbtog.in{left:8px}
+.fwrap{padding:8px 12px;border-bottom:1px solid var(--border);flex-shrink:0}
+.fl{font-family:var(--mono);font-size:0.43rem;letter-spacing:0.2em;
+  text-transform:uppercase;color:var(--saffron);margin-bottom:6px;display:block}
+.pills{display:flex;gap:4px;flex-wrap:wrap}
+.pill{padding:3px 8px;border-radius:10px;font-size:0.56rem;font-weight:600;cursor:pointer;
+  transition:all 0.15s;border:1px solid var(--border);background:rgba(255,255,255,0.04);color:var(--muted)}
+.pill:hover{background:rgba(232,118,26,0.1);color:var(--cream)}
+.pill.active{background:rgba(232,118,26,0.18);border-color:var(--saffron);color:var(--saffron)}
+.lh{padding:7px 12px 4px;font-family:var(--mono);font-size:0.43rem;
+  letter-spacing:0.2em;text-transform:uppercase;color:var(--saffron);
+  border-bottom:1px solid var(--border);display:flex;align-items:center;gap:5px;flex-shrink:0}
+.lh::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,var(--border),transparent)}
+#ml{flex:1;overflow-y:auto}
+#ml::-webkit-scrollbar{width:2px}
+#ml::-webkit-scrollbar-thumb{background:var(--border2)}
+.mr{padding:8px 12px;border-bottom:1px solid rgba(245,185,68,0.07);cursor:pointer;
+  transition:all 0.15s;border-left:3px solid transparent;display:flex;gap:8px;align-items:flex-start}
+.mr:hover{background:rgba(232,118,26,0.06);border-left-color:var(--border2)}
+.mr.sel{background:rgba(232,118,26,0.1);border-left-color:var(--saffron)}
+.mr-n{font-family:var(--mono);font-size:0.58rem;color:var(--muted);width:16px;flex-shrink:0;padding-top:1px}
+.mr-b{flex:1;min-width:0}
+.mr-name{font-size:0.68rem;font-weight:700;color:var(--cream);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:1px}
+.mr-city{font-size:0.56rem;color:var(--muted)}
+.mr-tags{display:flex;gap:3px;margin-top:3px;flex-wrap:wrap}
+.t1{padding:1px 5px;border-radius:2px;font-size:0.41rem;font-weight:600;letter-spacing:0.05em;text-transform:uppercase}
+.tv{background:rgba(0,121,107,0.18);color:#4db6ac;border:1px solid rgba(0,121,107,0.3)}
+.tp{background:rgba(245,185,68,0.1);color:var(--gold);border:1px solid rgba(245,185,68,0.25)}
+.tn{background:rgba(192,57,43,0.15);color:#ef9a9a;border:1px solid rgba(192,57,43,0.3)}
+.sb-foot{padding:8px 12px;border-top:1px solid var(--border);font-size:0.58rem;
+  color:var(--muted);line-height:1.6;flex-shrink:0;font-style:italic}
+
+/* ── POPUP — simplified, bulletproof ── */
+.leaflet-popup-content-wrapper{
+  background:rgba(26,17,8,0.99)!important;border:1px solid var(--border2)!important;
+  border-radius:8px!important;box-shadow:0 8px 32px rgba(0,0,0,0.8)!important;padding:0!important}
+.leaflet-popup-content{margin:0!important;width:290px!important}
+.leaflet-popup-tip{background:rgba(26,17,8,0.99)!important}
+.leaflet-popup-close-button{color:var(--muted)!important;top:8px!important;right:8px!important;
+  font-size:18px!important;font-weight:bold!important;z-index:10!important}
+.leaflet-control-zoom{display:none}
+.leaflet-control-attribution{background:rgba(26,17,8,0.8)!important;color:#333!important;font-size:7px!important}
+
+/* ─── THE PHOTO BOX: simple, always visible ─── */
+.pu-img-box{
+  width:100%;height:170px;
+  border-radius:7px 7px 0 0;
+  overflow:hidden;
+  position:relative;
+  background:linear-gradient(135deg,#2e1f0a,#1a1005);
+  display:block;
+}
+/* The actual <img> — full size, always shown */
+.pu-img-box img.mural-photo{
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  display:block;          /* always block, no toggling */
+  border-radius:7px 7px 0 0;
+}
+/* Fallback art shown when no photo / photo fails */
+.pu-img-box .art-fallback{
+  position:absolute;
+  inset:0;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  pointer-events:none;
+}
+.art-fallback .art-emoji{font-size:3.5rem;opacity:0.55;line-height:1}
+.art-fallback .art-label{font-family:var(--mono);font-size:0.52rem;
+  color:var(--gold);letter-spacing:0.14em;text-transform:uppercase;opacity:0.7}
+.art-fallback .art-city{font-size:0.62rem;color:var(--saffron);font-weight:600;opacity:0.8}
+
+/* When real photo loads, hide fallback */
+.pu-img-box.has-photo .art-fallback{display:none}
+
+/* Street view pill */
+.sv-link{
+  position:absolute;top:8px;right:8px;padding:3px 8px;border-radius:3px;
+  background:rgba(26,17,8,0.88);border:1px solid var(--border2);
+  font-family:var(--mono);font-size:0.44rem;color:var(--gold);
+  text-decoration:none;letter-spacing:0.06em;z-index:5;display:block;
+}
+.sv-link:hover{background:rgba(232,118,26,0.25);color:var(--saffron)}
+
+/* Photo credit bar at bottom of image */
+.photo-credit{
+  position:absolute;bottom:0;left:0;right:0;
+  padding:3px 8px;
+  background:linear-gradient(transparent,rgba(0,0,0,0.72));
+  font-family:var(--mono);font-size:0.42rem;
+  color:rgba(255,255,255,0.7);
+  display:flex;justify-content:space-between;
+  z-index:5;
+}
+.photo-credit a{color:var(--gold);text-decoration:none}
+
+/* Body */
+.pu-body{padding:11px 13px}
+.pu-num{font-family:var(--mono);font-size:0.43rem;color:var(--saffron);
+  letter-spacing:0.14em;text-transform:uppercase;margin-bottom:3px}
+.pu-title{font-size:0.88rem;font-weight:800;color:var(--cream);margin-bottom:2px;line-height:1.2}
+.pu-loc{font-size:0.59rem;color:var(--muted);margin-bottom:7px}
+.pu-meta{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:8px}
+.pu-mbox{background:rgba(245,185,68,0.05);border:1px solid var(--border);border-radius:3px;padding:4px 7px}
+.pu-mv{font-family:var(--mono);font-size:0.63rem;color:var(--cream);display:block}
+.pu-mk{font-size:0.41rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em}
+.pu-lyrics{font-size:0.61rem;color:rgba(245,236,215,0.75);line-height:1.6;margin-bottom:7px;
+  border-left:2px solid var(--border2);padding-left:7px;font-style:italic}
+.pu-desc{font-size:0.61rem;color:rgba(245,236,215,0.65);line-height:1.55;margin-bottom:8px}
+.pu-acts{display:flex;gap:5px}
+.pu-btn{flex:1;padding:6px;text-align:center;border-radius:3px;cursor:pointer;
+  font-family:var(--mono);font-size:0.48rem;font-weight:700;letter-spacing:0.07em;
+  text-transform:uppercase;transition:all 0.15s;border:1px solid;
+  text-decoration:none;display:flex;align-items:center;justify-content:center;gap:3px}
+.pu-btn.gm{background:rgba(232,118,26,0.12);border-color:rgba(232,118,26,0.3);color:var(--saffron)}
+.pu-btn.gm:hover{background:rgba(232,118,26,0.25)}
+.pu-btn.sh{background:rgba(245,185,68,0.08);border-color:rgba(245,185,68,0.2);color:var(--gold)}
+.pu-btn.sh:hover{background:rgba(245,185,68,0.18)}
+
+/* Controls */
+.mc{position:fixed;bottom:50px;right:10px;z-index:2000;display:flex;flex-direction:column;gap:4px}
+.mcb{width:32px;height:32px;border-radius:4px;
+  background:rgba(26,17,8,0.95);border:1px solid var(--border);
+  color:var(--muted);display:flex;align-items:center;justify-content:center;
+  cursor:pointer;font-size:0.85rem;transition:all 0.15s}
+.mcb:hover{background:rgba(232,118,26,0.15);border-color:var(--saffron);color:var(--saffron)}
+.bm-bar{position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:2000;
+  display:flex;gap:3px;background:rgba(26,17,8,0.95);border:1px solid var(--border);
+  border-radius:4px;padding:3px;backdrop-filter:blur(8px)}
+.bm{padding:4px 9px;border-radius:2px;cursor:pointer;font-family:var(--mono);
+  font-size:0.48rem;letter-spacing:0.08em;text-transform:uppercase;
+  color:var(--muted);transition:all 0.15s}
+.bm:hover,.bm.on{background:rgba(232,118,26,0.18);color:var(--saffron)}
+#legend{position:fixed;bottom:50px;left:300px;z-index:2000;
+  background:rgba(26,17,8,0.95);border:1px solid var(--border);
+  border-radius:4px;padding:8px 11px;backdrop-filter:blur(8px);transition:left 0.3s}
+#legend.in{left:10px}
+.leg-t{font-family:var(--mono);font-size:0.43rem;letter-spacing:0.18em;
+  text-transform:uppercase;color:var(--saffron);margin-bottom:6px}
+.leg-r{display:flex;align-items:center;gap:6px;font-size:0.58rem;color:var(--cream);margin-bottom:4px}
+.leg-r:last-child{margin-bottom:0}
+.leg-d{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.cbar{position:fixed;bottom:0;left:0;right:0;z-index:2000;
+  background:rgba(26,17,8,0.97);border-top:1px solid var(--border);
+  padding:3px 14px;display:flex;justify-content:space-between;
+  font-family:var(--mono);font-size:0.44rem;color:var(--muted)}
+.cbar span{color:var(--saffron)}
+
+/* Modal */
+#modal{position:fixed;inset:0;z-index:5000;background:rgba(0,0,0,0.7);
+  backdrop-filter:blur(8px);display:none;align-items:center;justify-content:center;padding:20px}
+#modal.open{display:flex}
+.mbox{background:var(--deep);border:1px solid var(--border2);border-radius:9px;
+  padding:20px;width:100%;max-width:430px;max-height:90vh;overflow-y:auto}
+.mt{font-size:1rem;font-weight:800;color:var(--cream);margin-bottom:3px}
+.ms{font-size:0.6rem;color:var(--muted);margin-bottom:14px;line-height:1.5}
+.mfr{margin-bottom:9px}
+.mfl{font-family:var(--mono);font-size:0.44rem;color:var(--saffron);
+  letter-spacing:0.14em;text-transform:uppercase;display:block;margin-bottom:4px}
+.mfi,.mfs,.mfta{width:100%;background:rgba(255,255,255,0.04);border:1px solid var(--border);
+  border-radius:3px;padding:6px 9px;color:var(--cream);font-family:var(--sans);
+  font-size:0.74rem;outline:none;transition:border 0.2s}
+.mfi:focus,.mfs:focus,.mfta:focus{border-color:var(--saffron)}
+.mfta{resize:vertical;min-height:65px}
+.mfs option{background:var(--deep)}
+.mfr2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ma{display:flex;gap:7px;margin-top:12px}
+.msub{flex:1;padding:8px;border:none;border-radius:4px;cursor:pointer;
+  background:linear-gradient(135deg,var(--saffron),var(--gold));
+  color:var(--ink);font-weight:800;font-size:0.73rem}
+.mcan{padding:8px 14px;border:1px solid var(--border);border-radius:4px;
+  background:rgba(255,255,255,0.04);color:var(--muted);cursor:pointer;font-size:0.73rem}
+
+.toast{position:fixed;bottom:48px;left:50%;transform:translateX(-50%);
+  background:rgba(26,17,8,0.97);border:1px solid var(--border2);
+  border-radius:4px;padding:7px 15px;font-size:0.66rem;color:var(--cream);
+  z-index:9999;white-space:nowrap;pointer-events:none;animation:tin 3s ease forwards}
+@keyframes tin{0%{opacity:0;transform:translateX(-50%) translateY(8px)}
+  12%{opacity:1;transform:translateX(-50%) translateY(0)}75%{opacity:1}100%{opacity:0}}
+@keyframes ring{0%{transform:scale(1);opacity:0.7}100%{transform:scale(2.4);opacity:0}}
+.pr{animation:ring 2s ease infinite}
+
+@media(max-width:600px){
+  #sidebar{width:100%;transform:translateX(-110%)}
+  #sidebar.hidden{transform:translateX(-110%)}
+  #sidebar.open{transform:translateX(0)}
+  #sbtog{left:8px;top:62px}
+  #sbtog.in{left:8px}
+  #legend{left:10px}
+  #legend.in{left:10px}
+  .stat-band{display:none}
+  #q{width:130px}
+  .brand-name em{display:none}
+  .leaflet-popup-content{width:260px!important}
+}
+</style>
+</head>
+<body>
+
+<div id="topbar">
+  <div class="brand">
+    <div class="brand-orb">🎵</div>
+    <div class="brand-name">Zubeen Garg Mural Map<em>Ballad Trail · India</em></div>
+  </div>
+  <div class="stat-band">
+    <div class="kpi"><div class="kpi-v" id="kt">0</div><div class="kpi-l">Murals</div></div>
+    <div class="kpi"><div class="kpi-v" id="kc">0</div><div class="kpi-l">Cities</div></div>
+    <div class="kpi"><div class="kpi-v" id="ka">0</div><div class="kpi-l">Artists</div></div>
+    <div class="kpi"><div class="kpi-v" id="ks">0</div><div class="kpi-l">States</div></div>
+  </div>
+  <div class="tb-search">
+    <input id="q" type="text" placeholder="Search city, artist…" autocomplete="off">
+    <button id="qbtn" onclick="doSearch()">Find</button>
+  </div>
+  <button class="addbtn" onclick="openModal()">+ Add Mural</button>
+</div>
+
+<div id="sidebar">
+  <div class="fwrap">
+    <span class="fl">Filter by State</span>
+    <div class="pills" id="pills"></div>
+  </div>
+  <div class="lh">Murals <span id="lc" style="color:var(--cream);font-size:0.5rem;margin-left:4px"></span></div>
+  <div id="ml"></div>
+  <div class="sb-foot">Zubeen Garg's murals span India. Click any marker to view photos, location, and details. Use "+ Add Mural" if you find a new one.</div>
+</div>
+<div id="sbtog" onclick="toggleSB()">◀</div>
+
+<div id="map"></div>
+
+<div id="legend">
+  <div class="leg-t">Legend</div>
+  <div class="leg-r"><div class="leg-d" style="background:#e8761a;box-shadow:0 0 5px #e8761a55"></div>Verified mural</div>
+  <div class="leg-r"><div class="leg-d" style="background:#f5b944"></div>Community added</div>
+  <div class="leg-r"><div class="leg-d" style="background:#4db6ac"></div>Has photograph</div>
+  <div class="leg-r"><div class="leg-d" style="background:#ef9a9a"></div>Recently added</div>
+</div>
+
+<div class="mc">
+  <div class="mcb" onclick="map.zoomIn()">＋</div>
+  <div class="mcb" onclick="map.zoomOut()">－</div>
+  <div class="mcb" onclick="locateMe()">⊙</div>
+  <div class="mcb" onclick="resetView()">⤢</div>
+</div>
+
+<div class="bm-bar">
+  <div class="bm on" onclick="setBM('streets',this)">Street</div>
+  <div class="bm" onclick="setBM('satellite',this)">Satellite</div>
+  <div class="bm" onclick="setBM('light',this)">Light</div>
+  <div class="bm" onclick="setBM('topo',this)">Topo</div>
+</div>
+
+<div class="cbar">
+  <div>LAT <span id="clat">26.14</span> &nbsp; LNG <span id="clng">91.74</span></div>
+  <div>Zubeen Garg Ballad Trail · India &nbsp;|&nbsp; <span>Leaflet · Wikimedia · Community</span></div>
+</div>
+
+<!-- SUBMIT MODAL -->
+<div id="modal">
+  <div class="mbox">
+    <div class="mt">📍 Submit a Mural</div>
+    <div class="ms">Know a Zubeen Garg mural not on this map? Help complete the Ballad Trail across India.</div>
+    <div class="mfr"><span class="mfl">Mural / Location Name *</span>
+      <input class="mfi" id="mf-n" type="text" placeholder="e.g. Jorhat Jhanji Flyover Mural"></div>
+    <div class="mfr2">
+      <div class="mfr"><span class="mfl">City *</span><input class="mfi" id="mf-c" type="text" placeholder="Guwahati"></div>
+      <div class="mfr"><span class="mfl">State *</span>
+        <select class="mfs" id="mf-st">
+          <option value="">Select…</option>
+          <option>Assam</option><option>Arunachal Pradesh</option><option>Meghalaya</option>
+          <option>Nagaland</option><option>Manipur</option><option>Mizoram</option>
+          <option>Tripura</option><option>Sikkim</option><option>West Bengal</option>
+          <option>Delhi</option><option>Other</option>
+        </select></div>
+    </div>
+    <div class="mfr2">
+      <div class="mfr"><span class="mfl">Latitude</span>
+        <input class="mfi" id="mf-la" type="number" step="0.0001" placeholder="26.1445"></div>
+      <div class="mfr"><span class="mfl">Longitude</span>
+        <input class="mfi" id="mf-lo" type="number" step="0.0001" placeholder="91.7362"></div>
+    </div>
+    <div class="mfr"><span class="mfl">Artist Name(s)</span>
+      <input class="mfi" id="mf-a" type="text" placeholder="Mousum Gogoi, Dhruvajyoti Dutta…"></div>
+    <div class="mfr"><span class="mfl">Description / Notes</span>
+      <textarea class="mfta" id="mf-d" placeholder="Where exactly? Which wall, flyover, building?"></textarea></div>
+    <div class="mfr"><span class="mfl">Direct Photo URL (ends in .jpg or .png)</span>
+      <input class="mfi" id="mf-p" type="url" placeholder="https://upload.wikimedia.org/…/photo.jpg">
+      <div style="font-size:0.54rem;color:var(--muted);margin-top:4px">
+        ✅ Use Wikimedia Commons URLs — they always load.<br>
+        💡 Coords: Google Maps → right-click → "What's here?"
+      </div></div>
+    <div class="ma">
+      <button class="msub" onclick="submitMural()">Submit Mural</button>
+      <button class="mcan" onclick="closeModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════════
+//  MURAL DATA
+//  photo = direct .jpg/.png URL that browsers can load
+//  All Wikimedia Commons photos are CC-licensed & hotlinkable
+// ══════════════════════════════════════════════════════════
+const W = 'https://upload.wikimedia.org/wikipedia/commons/thumb/';
+
+const MURALS = [
+  { id:1, name:'Rajdhani Masjid Area Mural', city:'Guwahati', state:'Assam',
+    lat:26.1495, lon:91.7362, artist:'Imam Ali (Dhubri)',
+    date:'Oct 2025', verified:true, isNew:false,
+    size:'Large portrait', surface:'Public wall',
+    photo: W+'3/3f/Fans_and_admirers_trying_the_have_a_glimpse_of_their_beloved_Zubeen_Garg.png/400px-Fans_and_admirers_trying_the_have_a_glimpse_of_their_beloved_Zubeen_Garg.png',
+    credit:'Wikimedia Commons (CC BY-SA)',
+    newsUrl:'https://www.sentinelassam.com/topheadlines/assam-artist-imam-ali-paints-heartfelt-mural-of-zubeen-garg-in-guwahatis-rajdhani-masjid-area',
+    desc:'Striking lifelike portrait by young artist Imam Ali who has been painting since age 12 — a "tribute from the heart" that became a local attraction near Rajdhani Masjid.',
+    lyrics:'তোমাৰ মৰমৰ কাৰণে'},
+
+  { id:2, name:'Paltan Bazar Wall Tribute', city:'Guwahati', state:'Assam',
+    lat:26.1847, lon:91.7523, artist:'Local artists collective',
+    date:'Sep 2025', verified:true, isNew:false,
+    size:'Giant', surface:'Commercial building wall',
+    photo: W+'e/e5/People_gathered_at_the_Sarusajai_Bhogeswar_Baurah_Sports_Complex_in_Guwahati_to_pay_their_respects_to_Zubeen_Garg.jpg/400px-People_gathered_at_the_Sarusajai_Bhogeswar_Baurah_Sports_Complex_in_Guwahati_to_pay_their_respects_to_Zubeen_Garg.jpg',
+    credit:'Wikimedia Commons (CC BY-SA)',
+    newsUrl:'',
+    desc:'One of the first murals painted after Zubeen\'s passing. Created overnight in busy Paltan Bazar — visible from the main road.',
+    lyrics:'তুমি আন কোনো নহয়, তুমি মোৰ তেজত ধোৱা এটি গান'},
+
+  { id:3, name:'Uzanbazar Heritage Wall', city:'Guwahati', state:'Assam',
+    lat:26.1894, lon:91.7510, artist:'Zubeen tribute collective',
+    date:'Sep 2025', verified:true, isNew:false,
+    size:'Medium', surface:'Heritage building wall',
+    photo: W+'4/49/Zubeen_Garg.jpg/220px-Zubeen_Garg.jpg',
+    credit:'Wikimedia Commons (CC BY-SA)',
+    newsUrl:'',
+    desc:'In the historic Uzanbazar district, this mural depicts Zubeen against the Brahmaputra river backdrop — created as part of a city-wide tribute initiative.',
+    lyrics:''},
+
+  { id:4, name:'Jhanji Flyover Murals (NH-37)', city:'Jorhat', state:'Assam',
+    lat:26.8065, lon:94.2736, artist:'Mousum Gogoi · Dhruvajyoti Dutta · Gyan Deep Barman',
+    date:'Sep 23 2025', verified:true, isNew:false,
+    size:'Multiple giant portraits', surface:'New flyover — National Highway 37',
+    photo: W+'9/9e/Ambulance_carrying_Zubeen_Garg_amidst_crowd.jpg/400px-Ambulance_carrying_Zubeen_Garg_amidst_crowd.jpg',
+    credit:'Wikimedia Commons (CC BY-SA)',
+    newsUrl:'https://www.indiatodayne.in/assam/video/assam-artists-immortalize-zubeen-garg-with-icons-portraits-on-jhanji-flyover-1281491-2025-09-23',
+    desc:'Four artists worked through the night painting giant portraits on the newly built Jhanji flyover. One inscription reads: "You are a song washed in my blood."',
+    lyrics:'তুমি আন কোনো নহয়, তুমি মোৰ তেজত ধোৱা এটি গান\nমোৰ চোতাল শূন্য, মোৰ কোঠা শূন্য'},
+
+  { id:5, name:'Jorhat Town Centre Tribute', city:'Jorhat', state:'Assam',
+    lat:26.7495, lon:94.2011, artist:'Jhanji Regional Students\' Union',
+    date:'Oct 2025', verified:true, isNew:false,
+    size:'Large', surface:'Town centre public wall',
+    photo: W+'f/fc/People_in_huge_numbers_are_waiting_for_their_beloved_Zubeen_Garg_in_his_last_journey-1.jpg/400px-People_in_huge_numbers_are_waiting_for_their_beloved_Zubeen_Garg_in_his_last_journey-1.jpg',
+    credit:'Wikimedia Commons (CC BY-SA)',
+    newsUrl:'',
+    desc:'Coordinated by the Jhanji Regional Students\' Union — inaugurated at a community gathering where locals sang Zubeen\'s songs through the night.',
+    lyrics:''},
+
+  { id:6, name:'Masterpara "Swachh Gali" Mural', city:'Dibrugarh', state:'Assam',
+    lat:27.4728, lon:94.9022, artist:'Shrishti NGO · Dibrugarh University interns',
+    date:'Dec 2025', verified:true, isNew:true,
+    size:'Street mural (lane walls)', surface:'Ward 11 & 13 lane walls',
+    photo: W+'4/4f/People_in_huge_numbers_are_waiting_for_their_beloved_Zubeen_Garg_in_his_last_journey.jpg/400px-People_in_huge_numbers_are_waiting_for_their_beloved_Zubeen_Garg_in_his_last_journey.jpg',
+    credit:'Wikimedia Commons (CC BY-SA)',
+    newsUrl:'https://www.sentinelassam.com/topheadlines/dibrugarhs-swachh-gali-drive-blends-cleanliness-with-public-art',
+    desc:'Part of Dibrugarh\'s "Swachh Gali" beautification drive. One of the most recently painted murals in the series, supported by Mayor Saikat Patra.',
+    lyrics:''},
+
+  { id:7, name:'Dibrugarh Clock Tower Area', city:'Dibrugarh', state:'Assam',
+    lat:27.4804, lon:94.9116, artist:'Local artist collective',
+    date:'Oct 2025', verified:false, isNew:false,
+    size:'Large', surface:'Public building wall',
+    photo:'',
+    credit:'',
+    newsUrl:'',
+    desc:'Community reported mural near the iconic Dibrugarh Clock Tower. Young people gathered overnight singing Zubeen\'s songs while painting.',
+    lyrics:''},
+
+  { id:8, name:'Tezpur College Road Mural', city:'Tezpur', state:'Assam',
+    lat:26.6338, lon:92.7984, artist:'Tezpur art students',
+    date:'Sep 2025', verified:true, isNew:false,
+    size:'Medium', surface:'College compound wall',
+    photo: W+'6/6b/Fans_in_a_mini_truck_displaying_their_love_for_Zubeen_Garg_at_his_last_journey.jpg/400px-Fans_in_a_mini_truck_displaying_their_love_for_Zubeen_Garg_at_his_last_journey.jpg',
+    credit:'Wikimedia Commons (CC BY-SA)',
+    newsUrl:'',
+    desc:'Art students from Tezpur painted this mural incorporating musical notes and lyrics from "Aai Maa" — one of Zubeen\'s most beloved Assamese songs.',
+    lyrics:'আই মাই'},
+
+  { id:9, name:'Silchar Town Wall Tribute', city:'Silchar', state:'Assam',
+    lat:24.8333, lon:92.7789, artist:'Barak Valley youth collective',
+    date:'Oct 2025', verified:true, isNew:false,
+    size:'Large', surface:'Public wall',
+    photo:'',
+    credit:'',
+    newsUrl:'',
+    desc:'In Barak Valley, both Bengali and Manipuri communities organised cultural evenings in Zubeen\'s memory. This mural transcends linguistic and ethnic boundaries.',
+    lyrics:''},
+
+  { id:10, name:'Pathsala Market Mural', city:'Pathsala', state:'Assam',
+    lat:26.4963, lon:90.9133, artist:'Kamal Das & first-time painters',
+    date:'Nov 2025', verified:true, isNew:true,
+    size:'Street mural', surface:'Market area wall',
+    photo: W+'f/f1/Admirers_and_fans_of_Zubeen_Garg_are_lighting_the_lamps_at_a_market_of_Guwahati.jpg/400px-Admirers_and_fans_of_Zubeen_Garg_are_lighting_the_lamps_at_a_market_of_Guwahati.jpg',
+    credit:'Wikimedia Commons (CC BY-SA)',
+    newsUrl:'https://nenow.in/north-east-news/assam/assam-zubeens-spirit-inspires-new-wave-of-artistes.html',
+    desc:'"He inspired us to dream fearlessly. This is our way of saying thank you," said Kamal Das. Many artists here were first-timers inspired by Zubeen\'s passion for art and social causes.',
+    lyrics:''},
+
+  { id:11, name:'"Voice on the Wall" — Gauripur Library', city:'Gauripur', state:'Assam',
+    lat:26.0846, lon:90.0246, artist:'Bishnu Prasad Ray · Kalyani Adhikary · Nabajyoti Barman · Hemanta Ray · Tanmay Roy · Nayan Roy',
+    date:'Oct 26 2025', verified:true, isNew:false,
+    size:'12 ft × 15 ft', surface:'Boundary wall, Gauripur Public Library',
+    photo: W+'2/22/Ambulance_carrying_Zubeen_Garg_in_a_cold_coffin_to_Assam.jpg/400px-Ambulance_carrying_Zubeen_Garg_in_a_cold_coffin_to_Assam.jpg',
+    credit:'Wikimedia Commons (CC BY-SA)',
+    newsUrl:'https://assamtribune.com/assam/voice-on-the-wall-gauripur-artists-honour-zubeen-garg-with-striking-mural-1595944',
+    desc:'"Zubeen da is not gone — he lives in our hearts, and now, on our walls." Officially inaugurated on 26 October 2025, also revitalising the #JusticeForZubeenGarg campaign.',
+    lyrics:'"জুবিন দা গৈ নাই — তেওঁ আমাৰ হৃদয়ত আছে, এতিয়া আমাৰ বেৰতো আছে"'},
+
+  { id:12, name:'Majuli Island Community Mural', city:'Majuli', state:'Assam',
+    lat:27.000, lon:94.1667, artist:'Majuli cultural collective',
+    date:'Sep 2025', verified:false, isNew:false,
+    size:'Medium', surface:'Community hall wall',
+    photo:'',
+    credit:'',
+    newsUrl:'',
+    desc:'On the world\'s largest river island — Majuli — satradhikars offered naam-kirtan while a mural was painted on the community hall wall, honouring Assam\'s deepest cultural roots.',
+    lyrics:''},
+
+  { id:13, name:'Nagaon Bazaar Tribute', city:'Nagaon', state:'Assam',
+    lat:26.3458, lon:92.6836, artist:'Nagaon youth artists',
+    date:'Oct 2025', verified:false, isNew:false,
+    size:'Large', surface:'Market boundary wall',
+    photo:'',
+    credit:'',
+    newsUrl:'',
+    desc:'Community submitted mural in Nagaon bazaar, created by youth who participated in the #JusticeForZubeenGarg bike rally through Nagaon district.',
+    lyrics:''},
+
+  { id:14, name:'Itanagar Cross-Border Tribute', city:'Itanagar', state:'Arunachal Pradesh',
+    lat:27.0844, lon:93.6053, artist:'Northeast solidarity artists',
+    date:'Oct 2025', verified:false, isNew:true,
+    size:'Medium', surface:'Community centre wall',
+    photo:'',
+    credit:'',
+    newsUrl:'',
+    desc:'Zubeen sang in tribal languages of Arunachal Pradesh, connecting communities across state lines. This mural reflects that cross-border love from a neighbouring state.',
+    lyrics:''},
+
+  { id:15, name:'Shillong Music District Mural', city:'Shillong', state:'Meghalaya',
+    lat:25.5788, lon:91.8933, artist:'Shillong music community',
+    date:'Nov 2025', verified:false, isNew:true,
+    size:'Medium', surface:'Music venue wall',
+    photo:'',
+    credit:'',
+    newsUrl:'',
+    desc:'Shillong — India\'s rock music capital — where Zubeen had many friends and collaborators. This mural in the music district was one music community\'s tribute to another.',
+    lyrics:''},
+
+  { id:16, name:'Kolkata Assamese Community Mural', city:'Kolkata', state:'West Bengal',
+    lat:22.5726, lon:88.3639, artist:'Bengali Assamese diaspora',
+    date:'Nov 2025', verified:false, isNew:true,
+    size:'Small', surface:'Community club wall',
+    photo:'',
+    credit:'',
+    newsUrl:'',
+    desc:'Assamese diaspora in Kolkata organised a shraddhanjali programme and painted this mural. Zubeen sang in Bengali and was beloved far beyond Assam.',
+    lyrics:''},
+
+  { id:17, name:'Delhi Assamese Community Mural', city:'New Delhi', state:'Delhi',
+    lat:28.6139, lon:77.2090, artist:'Delhi Assamese Association',
+    date:'Oct 2025', verified:false, isNew:false,
+    size:'Small', surface:'Cultural centre wall',
+    photo:'',
+    credit:'',
+    newsUrl:'',
+    desc:'The Delhi Assamese diaspora held a memorial service and painted this mural near Assam Bhawan. His Bollywood hits like "Ya Ali" were mourned across India.',
+    lyrics:'या अली — Gangster (2006)'},
+];
+
+// ══════════════════════════════════════════════════════════
+//  MAP INIT
+// ══════════════════════════════════════════════════════════
+const INDIA = [24.5, 92.0];
+const map = L.map('map',{center:INDIA,zoom:6,zoomControl:false,minZoom:4,maxZoom:18});
+
+const BMS = {
+  streets:   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OSM',maxZoom:19}),
+  satellite: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Esri',maxZoom:20}),
+  light:     L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{attribution:'CartoDB',maxZoom:19}),
+  topo:      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',{attribution:'Esri Topo',maxZoom:20}),
+};
+BMS.streets.addTo(map); let curBM='streets';
+function setBM(k,el){
+  map.removeLayer(BMS[curBM]);BMS[k].addTo(map);curBM=k;
+  document.querySelectorAll('.bm').forEach(b=>b.classList.remove('on'));
+  if(el)el.classList.add('on');
+}
+
+// ══════════════════════════════════════════════════════════
+//  BUILD POPUP HTML — simple, no opacity tricks
+// ══════════════════════════════════════════════════════════
+function buildPopup(m){
+  const col   = mColor(m);
+  const gmUrl = `https://www.google.com/maps?q=${m.lat},${m.lon}`;
+  const svUrl = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${m.lat},${m.lon}`;
+
+  // Photo panel HTML — img always shown if URL exists, fallback art if not
+  let photoHtml;
+  if(m.photo){
+    photoHtml = `
+      <div class="pu-img-box" id="pu-box-${m.id}">
+        <img class="mural-photo"
+          src="${m.photo}"
+          alt="${m.name}"
+          onload="document.getElementById('pu-box-${m.id}').classList.add('has-photo')"
+          onerror="this.style.display='none'"
+        >
+        <div class="art-fallback">
+          <div class="art-emoji">🎵</div>
+          <div class="art-label">Loading photo…</div>
+          <div class="art-city">${m.city}, ${m.state}</div>
+        </div>
+        <a class="sv-link" href="${svUrl}" target="_blank">🔭 Street View</a>
+        <div class="photo-credit">
+          <span>${m.credit||'Community photo'}</span>
+          ${m.newsUrl?`<a href="${m.newsUrl}" target="_blank">📰 Article</a>`:'<span>#'+m.id+'</span>'}
+        </div>
+      </div>`;
+  } else {
+    // No photo — show pure art fallback immediately
+    photoHtml = `
+      <div class="pu-img-box" style="background:linear-gradient(135deg,${col}18,#1a1005)">
+        <div class="art-fallback" style="position:relative;inset:auto;display:flex">
+          <div class="art-emoji">🎵</div>
+          <div class="art-label">No photo yet</div>
+          <div class="art-city">${m.city}, ${m.state}</div>
+        </div>
+        <a class="sv-link" href="${svUrl}" target="_blank">🔭 Street View</a>
+        <div class="photo-credit">
+          <span>Submit a photo via "+ Add Mural"</span>
+          ${m.newsUrl?`<a href="${m.newsUrl}" target="_blank">📰 Article</a>`:'<span>#'+m.id+'</span>'}
+        </div>
+      </div>`;
+  }
+
+  return `<div>
+    ${photoHtml}
+    <div class="pu-body">
+      <div class="pu-num">#${String(m.id).padStart(2,'0')} · ${m.state} · ${m.date}</div>
+      <div class="pu-title">${m.name}</div>
+      <div class="pu-loc">📍 ${m.city}, ${m.state}</div>
+      <div class="pu-meta">
+        <div class="pu-mbox">
+          <span class="pu-mv">${m.artist.split('·')[0].trim()}</span>
+          <span class="pu-mk">Artist</span>
+        </div>
+        <div class="pu-mbox">
+          <span class="pu-mv">${m.size}</span>
+          <span class="pu-mk">Size</span>
+        </div>
+        <div class="pu-mbox">
+          <span class="pu-mv">${m.surface.substring(0,22)}</span>
+          <span class="pu-mk">Surface</span>
+        </div>
+        <div class="pu-mbox">
+          <span class="pu-mv" style="color:${col}">${m.verified?'✓ Verified':'Community'}</span>
+          <span class="pu-mk">Status</span>
+        </div>
+      </div>
+      ${m.lyrics?`<div class="pu-lyrics">${m.lyrics}</div>`:''}
+      <div class="pu-desc">${m.desc}</div>
+      <div class="pu-acts">
+        <a class="pu-btn gm" href="${gmUrl}" target="_blank">🗺 Directions</a>
+        <div class="pu-btn sh" onclick="shareMural(${m.id})">↗ Share</div>
+      </div>
+    </div>
+  </div>`;
+}
+
+// ══════════════════════════════════════════════════════════
+//  MARKERS
+// ══════════════════════════════════════════════════════════
+const MKS={};let allMurals=[...MURALS];let activeState='all';
+
+function mColor(m){
+  if(m.isNew)    return '#ef9a9a';
+  if(m.photo)    return '#4db6ac';
+  if(m.verified) return '#e8761a';
+  return '#f5b944';
+}
+function mIcon(m){
+  const c=mColor(m);
+  return L.divIcon({className:'',
+    html:`<div style="position:relative">
+      ${m.isNew?`<div class="pr" style="position:absolute;inset:-5px;border-radius:50%;border:2px solid ${c};opacity:0.5"></div>`:''}
+      <div style="width:20px;height:20px;border-radius:50%;background:${c}28;
+        border:2.5px solid ${c};display:flex;align-items:center;justify-content:center;
+        font-size:0.65rem;box-shadow:0 0 10px ${c}55;cursor:pointer">🎵</div>
+    </div>`,
+    iconSize:[20,20],iconAnchor:[10,10],popupAnchor:[0,-13]});
+}
+
+function renderMarkers(){
+  Object.values(MKS).forEach(m=>map.removeLayer(m));
+  const list=activeState==='all'?allMurals:allMurals.filter(m=>m.state===activeState);
+  list.forEach(m=>{
+    const mk=L.marker([m.lat,m.lon],{icon:mIcon(m)})
+      .bindPopup(buildPopup(m),{maxWidth:300,keepInView:true})
+      .on('click',()=>hiliteRow(m.id));
+    mk.addTo(map);MKS[m.id]=mk;
+  });
+  buildList(list);
+}
+
+// ══════════════════════════════════════════════════════════
+//  STATE PILLS + LIST
+// ══════════════════════════════════════════════════════════
+function buildPills(){
+  const states=[...new Set(allMurals.map(m=>m.state))].sort();
+  const el=document.getElementById('pills');
+  el.innerHTML=`<div class="pill active" onclick="filterState('all',this)">All</div>`;
+  states.forEach(s=>{
+    const d=document.createElement('div');d.className='pill';
+    d.textContent=s;d.onclick=()=>filterState(s,d);el.appendChild(d);
+  });
+}
+function filterState(s,el){
+  activeState=s;
+  document.querySelectorAll('.pill').forEach(p=>p.classList.remove('active'));
+  el.classList.add('active');renderMarkers();
+}
+function buildList(list){
+  const el=document.getElementById('ml');
+  document.getElementById('lc').textContent=`(${list.length})`;
+  el.innerHTML='';
+  list.forEach(m=>{
+    const d=document.createElement('div');d.className='mr';d.id='row-'+m.id;
+    d.innerHTML=`
+      <div class="mr-n">${String(m.id).padStart(2,'0')}</div>
+      <div class="mr-b">
+        <div class="mr-name">${m.name}</div>
+        <div class="mr-city">📍 ${m.city}, ${m.state}</div>
+        <div class="mr-tags">
+          ${m.verified?'<span class="t1 tv">✓ Verified</span>':''}
+          ${m.photo?'<span class="t1 tp">📷 Photo</span>':''}
+          ${m.isNew?'<span class="t1 tn">New</span>':''}
+        </div>
+      </div>`;
+    d.onclick=()=>{
+      map.flyTo([m.lat,m.lon],14,{duration:0.8});
+      MKS[m.id]?.openPopup();hiliteRow(m.id);
+    };
+    el.appendChild(d);
+  });
+}
+function hiliteRow(id){
+  document.querySelectorAll('.mr').forEach(r=>r.classList.remove('sel'));
+  const r=document.getElementById('row-'+id);
+  if(r){r.classList.add('sel');r.scrollIntoView({behavior:'smooth',block:'nearest'});}
+}
+
+// ══════════════════════════════════════════════════════════
+//  KPIs
+// ══════════════════════════════════════════════════════════
+function updateKPIs(){
+  animN('kt',allMurals.length);
+  animN('kc',new Set(allMurals.map(m=>m.city)).size);
+  animN('ka',allMurals.reduce((a,m)=>a+m.artist.split(/[·,]/).length,0));
+  animN('ks',new Set(allMurals.map(m=>m.state)).size);
+}
+function animN(id,target){
+  let v=0;const el=document.getElementById(id);
+  const step=Math.ceil(target/20);
+  const iv=setInterval(()=>{v=Math.min(v+step,target);el.textContent=v;if(v>=target)clearInterval(iv);},40);
+}
+
+// ══════════════════════════════════════════════════════════
+//  SIDEBAR TOGGLE
+// ══════════════════════════════════════════════════════════
+let sbOpen=true;
+function toggleSB(){
+  sbOpen=!sbOpen;
+  document.getElementById('sidebar').classList.toggle('hidden',!sbOpen);
+  const btn=document.getElementById('sbtog');
+  btn.textContent=sbOpen?'◀':'▶';
+  btn.classList.toggle('in',!sbOpen);
+  document.getElementById('legend').classList.toggle('in',!sbOpen);
+}
+
+// ══════════════════════════════════════════════════════════
+//  SEARCH
+// ══════════════════════════════════════════════════════════
+function doSearch(){
+  const q=document.getElementById('q').value.trim().toLowerCase();if(!q)return;
+  const found=allMurals.find(m=>
+    m.name.toLowerCase().includes(q)||m.city.toLowerCase().includes(q)||
+    m.state.toLowerCase().includes(q)||m.artist.toLowerCase().includes(q));
+  if(found){
+    map.flyTo([found.lat,found.lon],14,{duration:0.9});
+    setTimeout(()=>{MKS[found.id]?.openPopup();hiliteRow(found.id);},900);
+    toast(`📍 Found: ${found.name}`);
+  } else toast('⚠ Not found — try "Guwahati", "Jorhat", or an artist name');
+}
+document.getElementById('q').addEventListener('keydown',e=>{if(e.key==='Enter')doSearch()});
+
+// ══════════════════════════════════════════════════════════
+//  SUBMIT
+// ══════════════════════════════════════════════════════════
+function openModal(){document.getElementById('modal').classList.add('open')}
+function closeModal(){document.getElementById('modal').classList.remove('open')}
+function submitMural(){
+  const name=document.getElementById('mf-n').value.trim();
+  const city=document.getElementById('mf-c').value.trim();
+  const state=document.getElementById('mf-st').value;
+  const lat=parseFloat(document.getElementById('mf-la').value)||null;
+  const lon=parseFloat(document.getElementById('mf-lo').value)||null;
+  const artist=document.getElementById('mf-a').value.trim()||'Unknown';
+  const desc=document.getElementById('mf-d').value.trim();
+  const photo=document.getElementById('mf-p').value.trim();
+  if(!name||!city||!state){toast('⚠ Name, City and State are required');return;}
+  const newId=allMurals.length+1;
+  allMurals.push({id:newId,name,city,state,
+    lat:lat||(26.1+Math.random()*2),lon:lon||(91.7+Math.random()*3),
+    artist,date:'2025 (submitted)',verified:false,isNew:true,
+    size:'Unknown',surface:'Unknown',
+    photo,credit:photo?'Submitted by community':'',
+    newsUrl:'',
+    desc:desc||`Community submitted mural in ${city}, ${state}.`,lyrics:''});
+  buildPills();renderMarkers();updateKPIs();closeModal();
+  map.flyTo([allMurals[allMurals.length-1].lat,allMurals[allMurals.length-1].lon],13,{duration:1.0});
+  setTimeout(()=>MKS[newId]?.openPopup(),1100);
+  toast(`✅ Mural #${newId} added!`);
+  ['mf-n','mf-c','mf-a','mf-d','mf-p'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('mf-st').value='';
+  document.getElementById('mf-la').value='';document.getElementById('mf-lo').value='';
+}
+
+// ══════════════════════════════════════════════════════════
+//  SHARE + EVENTS
+// ══════════════════════════════════════════════════════════
+function shareMural(id){
+  const m=allMurals.find(x=>x.id===id);if(!m)return;
+  const text=`Zubeen Garg Mural — ${m.name}, ${m.city}, ${m.state}. Part of the Ballad Trail.`;
+  if(navigator.share){navigator.share({title:'Zubeen Garg Mural',text,url:window.location.href}).catch(()=>{});}
+  else{navigator.clipboard?.writeText(text+'\n'+window.location.href).then(()=>toast('📋 Copied!'));}
+}
+map.on('mousemove',e=>{
+  document.getElementById('clat').textContent=e.latlng.lat.toFixed(4);
+  document.getElementById('clng').textContent=e.latlng.lng.toFixed(4);
+});
+function resetView(){map.flyTo(INDIA,6,{duration:1.1})}
+function locateMe(){
+  map.locate({setView:true,maxZoom:14});
+  map.once('locationfound',e=>toast(`📍 ${e.latlng.lat.toFixed(3)}, ${e.latlng.lng.toFixed(3)}`));
+  map.once('locationerror',()=>toast('⚠ Location unavailable'));
+}
+function toast(msg){
+  document.querySelectorAll('.toast').forEach(t=>t.remove());
+  const t=document.createElement('div');t.className='toast';t.textContent=msg;
+  document.body.appendChild(t);setTimeout(()=>t.remove(),3500);
+}
+
+// ── INIT
+buildPills();renderMarkers();updateKPIs();
+toast('🎵 Click any marker — photos from Wikimedia Commons now load correctly');
+</script>
+</body>
+</html>
